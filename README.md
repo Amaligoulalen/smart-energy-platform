@@ -24,7 +24,7 @@ smart-energy-platform/
 └── data/           raw/ interim/ processed/  (contenu non versionné)
 ```
 
-## Installation (à faire une fois)
+## Installation 
 
 Prérequis : Python 3.10+, Git, Docker Desktop (ou PostgreSQL installé localement), compte Kaggle.
 
