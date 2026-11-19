@@ -1,0 +1,33 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Secrets / local config
+.env
+
+# Data (too large for Git): folders are kept, content is ignored
+data/raw/*
+data/processed/*
+data/interim/*.parquet
+!data/**/.gitkeep
+
+# ML artefacts
+ml/models/*
+!ml/models/.gitkeep
+
+# Frontend
+node_modules/
+.next/
+out/
+dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

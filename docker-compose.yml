@@ -1,0 +1,25 @@
+# PostgreSQL for the Smart Energy Platform.
+#   docker compose up -d     -> start
+#   docker compose down      -> stop (data kept in the "pgdata" volume)
+#   docker compose down -v   -> stop AND delete the data
+services:
+  db:
+    image: postgres:16
+    container_name: smart-energy-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-energy_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-energy_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-energy_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-energy_user} -d ${POSTGRES_DB:-energy_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
