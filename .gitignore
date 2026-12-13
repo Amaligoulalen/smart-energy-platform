@@ -17,8 +17,7 @@ data/interim/*.parquet
 !data/**/.gitkeep
 
 # ML artefacts
-ml/models/*
-!ml/models/.gitkeep
+ml/models/*.joblib
 
 # Frontend
 node_modules/
@@ -31,3 +30,10 @@ dist/
 Thumbs.db
 .idea/
 .vscode/
+
+# Local credentials and generated documents
+.env.*
+!.env.example
+kaggle.json
+/output/
+/tmp/

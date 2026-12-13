@@ -11,13 +11,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.app.config import settings
 from backend.app.database import DbSession
-from backend.app.routers import buildings, consumption, weather
+from backend.app.routers import anomalies, buildings, consumption, forecast, kpi, recommendations, weather
 
 app = FastAPI(
     title="Smart Energy Platform API",
     version="0.1.0",
     description="Read-only API on hourly electricity consumption of buildings "
-    "(ASHRAE Great Energy Predictor III subset) and site weather.",
+    "(ASHRAE Great Energy Predictor III subset), site weather, KPIs, forecasts, "
+    "anomalies and explainable recommendations.",
 )
 
 # Allow the web frontend (Next.js dev server) to call the API from the browser.
@@ -32,7 +33,10 @@ API_PREFIX = "/api/v1"
 app.include_router(buildings.router, prefix=API_PREFIX)
 app.include_router(consumption.router, prefix=API_PREFIX)
 app.include_router(weather.router, prefix=API_PREFIX)
-# Week 4-5: kpi, forecast and anomalies routers will be added here.
+app.include_router(kpi.router, prefix=API_PREFIX)
+app.include_router(forecast.router, prefix=API_PREFIX)
+app.include_router(anomalies.router, prefix=API_PREFIX)
+app.include_router(recommendations.router, prefix=API_PREFIX)
 
 
 @app.get("/health", tags=["health"])

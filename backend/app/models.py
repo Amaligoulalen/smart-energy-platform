@@ -1,7 +1,7 @@
 """ORM models. They mirror sql/schema.sql (which is the reference DDL)."""
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, SmallInteger, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, SmallInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.database import Base
@@ -43,3 +43,57 @@ class Consumption(Base):
     timestamp: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
     meter_reading: Mapped[float] = mapped_column(Float, nullable=False)
     is_imputed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class Forecast(Base):
+    """Out-of-sample hourly forecast next to the real value (walk-forward backtest)."""
+
+    __tablename__ = "forecasts"
+
+    building_id: Mapped[int] = mapped_column(Integer, ForeignKey("buildings.building_id"), primary_key=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    model_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    actual_kwh: Mapped[float] = mapped_column(Float, nullable=False)
+    predicted_kwh: Mapped[float] = mapped_column(Float, nullable=False)
+    z_score: Mapped[float | None] = mapped_column(Float)
+
+
+class Anomaly(Base):
+    """One unusual-consumption event (consecutive abnormal hours merged)."""
+
+    __tablename__ = "anomalies"
+
+    anomaly_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    building_id: Mapped[int] = mapped_column(Integer, ForeignKey("buildings.building_id"), nullable=False)
+    start_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    end_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    peak_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    duration_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    direction: Mapped[str] = mapped_column(String(4), nullable=False)
+    severity: Mapped[str] = mapped_column(String(6), nullable=False)
+    peak_z: Mapped[float] = mapped_column(Float, nullable=False)
+    deviation_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    excess_kwh: Mapped[float] = mapped_column(Float, nullable=False)
+    iforest_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    likely_echo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    method: Mapped[str] = mapped_column(String(50), nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class ModelMetric(Base):
+    __tablename__ = "model_metrics"
+
+    metric_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    model_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    split: Mapped[str] = mapped_column(String(20), nullable=False)
+    period: Mapped[str | None] = mapped_column(String(20))
+    building_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("buildings.building_id"))
+    n_obs: Mapped[int] = mapped_column(Integer, nullable=False)
+    mae: Mapped[float | None] = mapped_column(Float)
+    rmse: Mapped[float | None] = mapped_column(Float)
+    mape: Mapped[float | None] = mapped_column(Float)
+    wape: Mapped[float | None] = mapped_column(Float)
+    cv_rmse: Mapped[float | None] = mapped_column(Float)
+    nmbe: Mapped[float | None] = mapped_column(Float)
+    is_selected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

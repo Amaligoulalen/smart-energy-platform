@@ -42,7 +42,7 @@ flowchart LR
 | Pipeline ETL | Importation, nettoyage, transformation, chargement reproductibles | `pipeline/` | Amal |
 | Base de données | Schéma PostgreSQL et script d'initialisation | `sql/`, `pipeline/init_db.py` | Amal |
 | API backend | Accès en lecture aux données, prévisions et alertes | `backend/` | Amal |
-| Machine Learning | Baseline, prévision (MAE/RMSE/MAPE), anomalies | `ml/` | Amal |
+| Machine Learning | Baseline, prévision (MAE/RMSE/MAPE/CV(RMSE)), anomalies ; méthode : `docs/ml_methodology.md` | `ml/` | Amal |
 | Interface web | Tableaux de bord, comparaison, prévisions, alertes | `frontend/` | Kholoud |
 | Visualisation | Graphiques Plotly / Power BI | `dashboards/` | Kholoud |
 
@@ -54,7 +54,7 @@ flowchart LR
 | Stockage | PostgreSQL 16 | Exigé par le cahier des charges ; `date_trunc` pour agréger par heure/jour/semaine/mois directement en SQL |
 | Accès base | SQLAlchemy 2 + psycopg2 | ORM pour l'API ; `COPY` natif pour le chargement massif |
 | Backend | FastAPI | Documentation OpenAPI automatique (`/docs`), validation Pydantic |
-| ML | scikit-learn (+ XGBoost éventuel) | Confirmé après l'exploration |
+| ML | scikit-learn (Ridge, Random Forest, HistGradientBoosting, Isolation Forest) | Pas de dépendance supplémentaire ; voir `docs/ml_methodology.md` |
 | Frontend | React / Next.js | Cahier des charges |
 | Environnement | Docker Compose (PostgreSQL), venv Python | Installation reproductible |
 
@@ -66,7 +66,10 @@ flowchart LR
 3. `python -m pipeline.run_etl` lit uniquement ces bâtiments, applique les règles de
    `docs/preparation_strategy.md`, écrit des copies Parquet dans `data/processed/` puis recharge
    PostgreSQL en **une seule transaction** (TRUNCATE + COPY : relancer donne toujours la même base).
-4. L'API FastAPI lit PostgreSQL et expose du JSON ; le frontend ne lit **jamais** la base directement.
+4. `python -m ml.train` construit les variables (`data/processed/ml/features.parquet`), compare les modèles,
+   produit des prévisions hors échantillon et les charge dans `forecasts` / `model_metrics`.
+5. `python -m ml.anomaly_detection` détecte les événements inhabituels et remplit `anomalies`.
+6. L'API FastAPI lit PostgreSQL et expose du JSON ; le frontend ne lit **jamais** la base directement.
 
 ## 5. Contrat d'interface API (Amal → Kholoud)
 
@@ -83,9 +86,16 @@ Les dates sont des timestamps locaux sans fuseau (ex. `2016-03-01T00:00:00`).
 | GET | `/consumption/{building_id}` | `start`, `end`, `resolution` = hour/day/week/month, `limit` | disponible |
 | GET | `/consumption/{building_id}/range` | | disponible |
 | GET | `/weather/{site_id}` | `start`, `end`, `resolution`, `limit` | disponible |
-| GET | `/kpi/...` | | semaine 4 |
-| GET | `/forecast/{building_id}` | | semaine 5 |
-| GET | `/anomalies` | | semaine 5 |
+| GET | `/kpi` | `building_id` (répétable), `site_id`, `primary_use`, `start`, `end`, `tariff_per_kwh` | disponible |
+| GET | `/kpi/{building_id}` | `start`, `end`, `tariff_per_kwh` | disponible |
+| GET | `/forecast/{building_id}` | `start`, `end`, `resolution`, `limit` | disponible |
+| GET | `/forecast/metrics` | `split`, `building_id`, `selected_only` | disponible |
+| GET | `/anomalies` | `building_id`, `site_id`, `severity`, `direction`, `start`, `end`, `include_echoes`, `limit`, `offset` | disponible |
+| GET | `/anomalies/summary` | `building_id`, `site_id`, `start`, `end`, `include_echoes` | disponible |
+| GET | `/recommendations/{building_id}` | `start`, `end`, `tariff_per_kwh` | disponible |
+
+Les prévisions sont des **rétro-prévisions** (le jeu de données s'arrête fin 2016) : elles existent à partir du
+4e mois. Les définitions des KPI et des règles de recommandation sont dans [`kpi_dictionary.md`](kpi_dictionary.md).
 
 Le frontend (Next.js sur `localhost:3000`) est autorisé par CORS ; la liste des origines se règle
 dans `.env` (`CORS_ORIGINS`).

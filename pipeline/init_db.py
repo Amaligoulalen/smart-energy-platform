@@ -1,7 +1,7 @@
 """Create the PostgreSQL tables from sql/schema.sql.
 
     python -m pipeline.init_db            # create tables if they do not exist
-    python -m pipeline.init_db --reset    # DROP the 3 tables and recreate them
+    python -m pipeline.init_db --reset    # DROP all tables and recreate them
 """
 import argparse
 import logging
@@ -19,7 +19,10 @@ def init_db(reset: bool = False) -> None:
         cur = raw.cursor()
         if reset:
             log.warning("Dropping existing tables")
-            cur.execute("DROP TABLE IF EXISTS electricity_consumption, weather, buildings CASCADE")
+            cur.execute(
+                "DROP TABLE IF EXISTS model_metrics, anomalies, forecasts, "
+                "electricity_consumption, weather, buildings CASCADE"
+            )
         cur.execute(ddl)
         raw.commit()
         cur.close()

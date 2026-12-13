@@ -38,3 +38,61 @@ CREATE TABLE IF NOT EXISTS electricity_consumption (
     PRIMARY KEY (building_id, "timestamp")
 );
 CREATE INDEX IF NOT EXISTS idx_consumption_timestamp ON electricity_consumption ("timestamp");
+
+-- =====================================================================
+-- Machine Learning outputs (weeks 4-5). Derived data: emptied whenever
+-- the ETL reloads the buildings (see pipeline/load.py).
+-- Filled by:  python -m ml.train   and   python -m ml.anomaly_detection
+-- =====================================================================
+
+-- Out-of-sample hourly forecasts (walk-forward backtest) next to the real consumption.
+CREATE TABLE IF NOT EXISTS forecasts (
+    building_id    INTEGER           NOT NULL
+                   REFERENCES buildings (building_id) ON DELETE CASCADE,
+    "timestamp"    TIMESTAMP         NOT NULL,
+    model_name     VARCHAR(50)       NOT NULL,
+    actual_kwh     DOUBLE PRECISION  NOT NULL,
+    predicted_kwh  DOUBLE PRECISION  NOT NULL,
+    z_score        DOUBLE PRECISION,           -- robust z-score of the log-residual (> 0: above forecast)
+    PRIMARY KEY (building_id, "timestamp")
+);
+
+-- One row per unusual-consumption EVENT (consecutive abnormal hours merged).
+CREATE TABLE IF NOT EXISTS anomalies (
+    anomaly_id         SERIAL            PRIMARY KEY,
+    building_id        INTEGER           NOT NULL
+                       REFERENCES buildings (building_id) ON DELETE CASCADE,
+    start_time         TIMESTAMP         NOT NULL,
+    end_time           TIMESTAMP         NOT NULL,
+    peak_time          TIMESTAMP         NOT NULL,
+    duration_hours     INTEGER           NOT NULL,
+    direction          VARCHAR(4)        NOT NULL CHECK (direction IN ('high', 'low')),
+    severity           VARCHAR(6)        NOT NULL CHECK (severity IN ('low', 'medium', 'high')),
+    peak_z             DOUBLE PRECISION  NOT NULL,   -- largest |z-score| of the event
+    deviation_pct      DOUBLE PRECISION  NOT NULL,   -- actual vs forecast over the event
+    excess_kwh         DOUBLE PRECISION  NOT NULL,   -- actual - forecast (negative if below)
+    iforest_confirmed  BOOLEAN           NOT NULL,   -- second opinion of Isolation Forest
+    likely_echo        BOOLEAN           NOT NULL DEFAULT FALSE,  -- shadow of an earlier event (lagged features)
+    method             VARCHAR(50)       NOT NULL,
+    explanation        TEXT              NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_anomalies_building_start ON anomalies (building_id, start_time);
+CREATE INDEX IF NOT EXISTS idx_anomalies_severity       ON anomalies (severity);
+
+-- Evaluation of the models: model comparison, monthly backtest, per-building accuracy.
+CREATE TABLE IF NOT EXISTS model_metrics (
+    metric_id    SERIAL            PRIMARY KEY,
+    run_at       TIMESTAMP         NOT NULL,
+    model_name   VARCHAR(50)       NOT NULL,
+    split        VARCHAR(20)       NOT NULL CHECK (split IN ('holdout', 'walk_forward', 'building')),
+    period       VARCHAR(20),                        -- e.g. '2016-10' (monthly rows), NULL otherwise
+    building_id  INTEGER           REFERENCES buildings (building_id) ON DELETE CASCADE,
+    n_obs        INTEGER           NOT NULL,
+    mae          DOUBLE PRECISION,                   -- kWh
+    rmse         DOUBLE PRECISION,                   -- kWh
+    mape         DOUBLE PRECISION,                   -- %
+    wape         DOUBLE PRECISION,                   -- %
+    cv_rmse      DOUBLE PRECISION,                   -- % (ASHRAE Guideline 14: hourly <= 30)
+    nmbe         DOUBLE PRECISION,                   -- % (ASHRAE Guideline 14: hourly +/- 10)
+    is_selected  BOOLEAN           NOT NULL DEFAULT FALSE
+);

@@ -1,99 +1,137 @@
-# Smart Energy Consumption Management Platform
+# Énergie Pilotage · Smart Energy Platform
 
-Projet de fin d'année : Génie Informatique, filière IA & Data (5e année).
-Plateforme web de suivi, d'analyse et de prédiction de la consommation énergétique de bâtiments,
-à partir du jeu de données **ASHRAE Great Energy Predictor III** (Kaggle).
+Projet de fin d’année en Génie informatique, filière IA & Data (5e année). La plateforme suit la consommation électrique des bâtiments, génère des prévisions horaires et signale les écarts inhabituels.
 
-**Équipe** : Amal Igoulalen (backend, données, ML) · Kholoud Benomar (visualisation, interface web)
-**Encadrant** : Pr Adil Chergui
+**Équipe** · Amal Igoulalen (données, backend et ML) et Kholoud Benomar (visualisation et interface)
+**Encadrant** · Pr Adil Chergui
 
-## Structure du dépôt
+## Périmètre
 
+Le prototype exploite les relevés horaires de 2016 du jeu de données [ASHRAE Great Energy Predictor III](https://www.kaggle.com/competitions/ashrae-energy-prediction). Le pipeline a préparé **605 567 relevés électriques pour 69 bâtiments répartis sur 10 sites**. Il conserve un indicateur pour les **244 valeurs interpolées** et laisse **529 heures manquantes**. La sélection des bâtiments repose sur la couverture des relevés, la qualité des séries et la diversité des usages.
+
+## Technologies et architecture
+
+| Couche | Technologies | Rôle |
+| --- | --- | --- |
+| Données et ETL | Python, pandas, NumPy, PyArrow, Parquet | Sélection, nettoyage, interpolation des lacunes courtes et préparation des séries horaires |
+| Stockage | PostgreSQL, SQL, Docker Compose | Bâtiments, météo, consommation, résultats de validation et événements |
+| API | FastAPI, Pydantic, SQLAlchemy, Uvicorn | Lecture des données, agrégations, KPI, recommandations et calcul des prévisions |
+| Modélisation | scikit-learn, Joblib | Entraînement, comparaison temporelle, sauvegarde et exécution du modèle |
+| Interface | Next.js, React, TypeScript, Recharts | Tableaux de bord en français et graphiques interactifs |
+| Vérification | pytest, HTTPX, TypeScript | Tests d’ETL, de modèle et d’API, vérification des types de l’interface |
+
+```mermaid
+flowchart LR
+    A["CSV ASHRAE"] --> B["Exploration et ETL Python"]
+    B --> C["Tables Parquet"]
+    B --> D[("PostgreSQL")]
+    C --> E["Variables, entraînement et validation"]
+    E --> F["Modèle Joblib"]
+    E --> G["Backtest, métriques et anomalies"]
+    G --> D
+    D --> H["FastAPI"]
+    F --> H
+    H --> I["Interface Next.js"]
 ```
-smart-energy-platform/
-├── backend/        API FastAPI                                  (Amal)
-│   └── app/        main.py, config.py, database.py, models.py, schemas.py, routers/
-├── pipeline/       ETL : extract, clean, transform, load, init_db, run_etl     (Amal)
-├── exploration/    Exploration des données, sélection des bâtiments            (Amal)
-├── ml/             Prévision et détection d'anomalies (semaines 4-5)           (Amal)
-├── sql/            schema.sql (DDL de référence)                               (Amal)
-├── docs/           Architecture, modèle de données, stratégie, rapport EDA     (Amal)
-├── tests/          Tests unitaires et tests d'API
-├── frontend/       Interface web React / Next.js                               (Kholoud)
-├── dashboards/     Graphiques Plotly / Power BI                                (Kholoud)
-└── data/           raw/ interim/ processed/  (contenu non versionné)
-```
 
-## Installation 
+Le modèle et les mesures récentes sont utilisés par l’API au moment où l’utilisateur demande une nouvelle prévision. Les courbes historiques et les alertes reposent sur les résultats de validation déjà chargés en base.
 
-Prérequis : Python 3.10+, Git, Docker Desktop (ou PostgreSQL installé localement), compte Kaggle.
+## Tableaux de bord
 
-```bash
+### Vue d’ensemble
+
+Les filtres sélectionnent le bâtiment, la période et le regroupement. Les cartes affichent le total électrique, la pointe horaire, l’intensité par m² et la couverture des relevés. La météo et les recommandations aident à interpréter les variations.
+
+![Vue d’ensemble, indicateurs et courbe de consommation](docs/screenshots/dashboard.jpg)
+
+### Parc de bâtiments
+
+L’inventaire se filtre par site et usage. Le classement par volume repère les bâtiments les plus consommateurs et l’intensité en kWh/m² permet de comparer des surfaces différentes.
+
+![Parc de bâtiments et classement par consommation](docs/screenshots/buildings.jpg)
+
+### Prévisions
+
+Le bouton **Générer la prévision** calcule 24 valeurs horaires en kWh après le dernier relevé mesuré du bâtiment. L’écran affiche la date du relevé, l’heure de calcul, la courbe, le total et les valeurs horaires. Pour le bâtiment 127, le dernier relevé date du 31 décembre 2016 à 23 h et la prévision calculée pour le 1er janvier 2017 totalise **391,3 kWh**.
+
+![Prévision générée à la demande pour le bâtiment 127](docs/screenshots/forecast-24h.jpg)
+
+Le bilan rétrospectif compare les mesures aux prévisions historiques et affiche les erreurs du modèle. La capture suivante illustre ce bilan avant l’ajout du calcul à la demande.
+
+![Comparaison historique entre consommation observée et prévue](docs/screenshots/forecast.jpg)
+
+### Anomalies
+
+Le journal filtre les événements par bâtiment, dates, gravité et sens de l’écart. Chaque entrée présente la durée, l’écart d’énergie et une explication. Une alerte s’appuie sur l’écart entre un relevé disponible et la prévision correspondante.
+
+![Indicateurs et journal filtrable des anomalies électriques](docs/screenshots/anomalies.jpg)
+
+## Modèle et résultats
+
+La **forêt aléatoire** estime la consommation électrique horaire. Elle utilise le calendrier, la météo du site, les caractéristiques du bâtiment et les consommations décalées de 24, 48 et 168 heures. Les références saisonnières utilisent notamment la consommation de la même heure la veille ou la semaine précédente.
+
+Pour l’[audit chronologique](docs/forecast_audit.md), les modèles sont entraînés sur janvier à juin et comparés sur juillet à septembre. La forêt est retenue selon la médiane du CV(RMSE) par bâtiment, puis réentraînée jusqu’à septembre. Le test d’octobre à décembre 2016 compare les scénarios sur les mêmes **151 660 heures mesurées**.
+
+| Scénario de test | MAE | RMSE | WAPE |
+| --- | ---: | ---: | ---: |
+| Référence · même heure la veille | 10,85 kWh | 39,01 kWh | 12,80 % |
+| Forêt · météo observée | 9,37 kWh | 30,37 kWh | 11,06 % |
+| Forêt réentraînée · météo de la veille | 9,53 kWh | 31,43 kWh | 11,24 % |
+
+- **MAE** · moyenne de l’erreur absolue en kWh.
+- **RMSE** · racine de la moyenne des erreurs au carré, sensible aux écarts importants.
+- **WAPE** · somme des erreurs absolues rapportée à la consommation mesurée totale.
+- **CV(RMSE)** · RMSE rapportée à la consommation moyenne, utilisée pour comparer les bâtiments.
+
+La RMSE baisse de **22,1 %** avec la météo observée et de **19,4 %** dans l’essai réentraîné avec la météo de la veille. La validation glissante du parc affiche une WAPE de **12,25 %** sur **454 156 heures**, sur une autre période que ce test final. Le calcul à la demande utilise le modèle sauvegardé et prend la météo de la veille comme approximation. Les scores du scénario réentraîné caractérisent cet essai distinct. Le projet exploite actuellement les relevés historiques disponibles en base.
+
+## Installation
+
+Prérequis · Python 3.11 recommandé, Node.js 20+, Git, PostgreSQL (Docker Compose ou installation locale) et accès au jeu de données Kaggle.
+
+Depuis la racine du dépôt, sous PowerShell :
+
+```powershell
 python -m venv .venv
-# Windows (PowerShell) :   .venv\Scripts\Activate.ps1      Windows (cmd) :  .venv\Scripts\activate.bat
-# macOS / Linux / Git Bash : source .venv/bin/activate
-pip install -r requirements.txt
-
-# Fichier de configuration locale
-# Windows : copy .env.example .env        macOS / Linux : cp .env.example .env
-
-docker compose up -d                       # démarre PostgreSQL
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+docker compose up -d
 ```
 
-## Télécharger les données
+Sous macOS ou Linux, activer l’environnement avec `source .venv/bin/activate` et copier la configuration avec `cp .env.example .env`. Pour une instance PostgreSQL locale, adapter `DATABASE_URL` dans `.env`. En cas de changement de port Docker, modifier aussi `POSTGRES_PORT`. Garder les identifiants réels dans la configuration locale.
 
-1. Se connecter à Kaggle, **accepter les règles** de la compétition sur
-   <https://www.kaggle.com/c/ashrae-energy-prediction/rules>.
-2. Créer un jeton API (Kaggle → Settings → *Create New Token*) et placer `kaggle.json` dans
-   `~/.kaggle/` (Windows : `C:\Users\<nom>\.kaggle\`).
-3. Télécharger **seulement** les 3 fichiers utiles :
+### Données, entraînement et API
 
-```bash
-kaggle competitions download ashrae-energy-prediction -f train.csv -p data/raw
-kaggle competitions download ashrae-energy-prediction -f building_metadata.csv -p data/raw
-kaggle competitions download ashrae-energy-prediction -f weather_train.csv -p data/raw
+Accepter les règles de la compétition sur Kaggle. Télécharger et extraire `train.csv`, `building_metadata.csv` et `weather_train.csv` dans `data/raw/`. La sélection des bâtiments est versionnée. Le pipeline et l’entraînement recréent les fichiers Parquet et le modèle local à partir des CSV.
+
+```sh
+python -m pipeline.init_db
+python -m pipeline.run_etl
+python -m ml.features
+python -m ml.train
+python -m ml.anomaly_detection
+python -m pytest -q
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Si des fichiers `.zip` apparaissent dans `data/raw/`, les extraire :
+L’[API interactive](http://127.0.0.1:8000/docs) expose notamment `GET /api/v1/forecast/{building_id}/next-24h`, les métriques et les anomalies. Pour reproduire l’audit sans remplacer le modèle ou les résultats en base, lancer `python -m ml.audit` après la préparation des variables.
 
-```bash
-python -c "import zipfile, glob; [zipfile.ZipFile(z).extractall('data/raw') for z in glob.glob('data/raw/*.zip')]"
+### Interface web
+
+Dans un deuxième terminal, depuis la racine :
+
+```sh
+cd frontend
+npm ci
+npm run dev
 ```
 
-Alternative : télécharger les fichiers à la main depuis la page *Data* de la compétition et les déposer dans `data/raw/`.
+Ouvrir [Énergie Pilotage](http://localhost:3000). Si l’API écoute sur une autre adresse, définir `ENERGY_API_ORIGIN` dans `frontend/.env.local`. Pour vérifier la compilation, lancer `npm run typecheck` et `npm run build` dans `frontend/`.
 
-## Semaine 2 : exploration
+## Références pour le rapport
 
-```bash
-python -m exploration.explore             # écrit docs/eda_report.md et docs/figures/*.png
-python -m exploration.select_buildings    # écrit data/interim/selected_buildings.csv
-```
-
-## Semaine 3 : pipeline, base de données, API
-
-```bash
-python -m pipeline.init_db --reset        # crée les tables PostgreSQL
-python -m pipeline.run_etl                # extrait, nettoie, transforme, charge
-pytest                                    # tests unitaires + tests d'API
-uvicorn backend.app.main:app --reload     # API sur http://127.0.0.1:8000  (docs : /docs)
-```
-
-Exemples : `http://127.0.0.1:8000/api/v1/buildings`, `.../api/v1/consumption/16?resolution=day`,
-`.../api/v1/weather/1?resolution=day`.
-
-## Travailler à deux avec Git
-
-Voir [CONTRIBUTING.md](CONTRIBUTING.md). Règle d'or : chacune travaille dans ses dossiers, sur sa branche, et on fusionne par Pull Request.
-
-## Dépannage
-
-| Symptôme | Cause / solution |
-|---|---|
-| `connection refused` sur le port 5432 | PostgreSQL n'est pas démarré : `docker compose up -d` (Docker Desktop doit être lancé) |
-| Port 5432 déjà utilisé | Un PostgreSQL local tourne déjà : changer `POSTGRES_PORT` **et** le port dans `DATABASE_URL` (`.env`), puis `docker compose up -d` |
-| `ModuleNotFoundError: backend` | Lancer les commandes **depuis la racine du dépôt** avec `python -m ...` |
-| `ModuleNotFoundError: six` en lançant `kaggle` | `pip install six` |
-| Kaggle répond 403 | Règles de la compétition non acceptées (étape 1) |
-| `FileNotFoundError ... selected_buildings.csv` | Lancer d'abord `python -m exploration.select_buildings` |
-| `python` introuvable sous Windows | Essayer `py` à la place de `python` |
-| Mémoire insuffisante pendant l'exploration | Fermer les autres applications ; le 1er passage lit `train.csv` (~20 M de lignes) par morceaux, les suivants utilisent le cache Parquet |
+- Données et pipeline · [Exploration](docs/eda_report.md), [préparation](docs/preparation_strategy.md) et [modèle de données](docs/data_model.md).
+- Indicateurs · [Dictionnaire des KPI](docs/kpi_dictionary.md).
+- Modèle et validation · [Méthodologie](docs/ml_methodology.md), [audit](docs/forecast_audit.md) et [fiche du modèle](ml/models/model_card.json).
+- Collaboration · [Convention Git](CONTRIBUTING.md).

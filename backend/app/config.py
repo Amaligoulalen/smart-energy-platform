@@ -24,6 +24,9 @@ class Settings(BaseSettings):
         "postgresql+psycopg2://energy_user:energy_pass@localhost:5432/energy_db"
     )
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    # Price of one kWh (any currency). Optional: when unset, no cost is computed unless the
+    # API caller passes ?tariff_per_kwh=...  Set it in .env as  TARIFF_PER_KWH=0.12
+    tariff_per_kwh: float | None = None
 
     @property
     def cors_origins_list(self) -> list[str]:
