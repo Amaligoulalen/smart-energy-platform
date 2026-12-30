@@ -1,38 +1,12 @@
 # Architecture de la plateforme
 
-Livrable semaine 2 : schéma d'architecture. Les diagrammes sont en [Mermaid](https://mermaid.js.org/)
-(affichés directement par GitHub).
+## 1. Vue d’ensemble
 
-## 1. Vue d'ensemble
+![Architecture technique](diagrams/04-architecture.svg)
 
-```mermaid
-flowchart LR
-    subgraph SRC["Sources (données publiques)"]
-        K["ASHRAE GEPIII (Kaggle)<br/>train.csv, building_metadata.csv,<br/>weather_train.csv"]
-    end
+Les traitements Python alimentent PostgreSQL et produisent le modèle Joblib. FastAPI consulte les données historiques et applique le modèle lors d’une demande de prévision. Next.js relaie les requêtes et affiche les réponses avec React et Recharts.
 
-    subgraph ETL["Pipeline ETL (Python / Pandas)"]
-        E1["Extract"] --> E2["Clean"] --> E3["Transform + Validate"] --> E4["Load (COPY)"]
-    end
-
-    DB[("PostgreSQL<br/>buildings · weather ·<br/>electricity_consumption")]
-
-    subgraph ML["Machine Learning (semaines 4-5)"]
-        M1["Features + baseline"] --> M2["Modèles de prévision"]
-        M1 --> M3["Détection d'anomalies"]
-    end
-
-    API["API REST (FastAPI)<br/>/api/v1/..."]
-    WEB["Interface web (React / Next.js)<br/>+ graphiques Plotly"]
-
-    K --> E1
-    E4 --> DB
-    DB --> M1
-    M2 --> API
-    M3 --> API
-    DB --> API
-    API --> WEB
-```
+[Cas d’utilisation](diagrams/01-cas-utilisation.svg) · [Séquence de prévision](diagrams/02-sequence.svg) · [Schéma relationnel](diagrams/03-schema.svg)
 
 ## 2. Couches et responsabilités
 
@@ -43,8 +17,8 @@ flowchart LR
 | Base de données | Schéma PostgreSQL et script d'initialisation | `sql/`, `pipeline/init_db.py` | Amal |
 | API backend | Accès en lecture aux données, prévisions et alertes | `backend/` | Amal |
 | Machine Learning | Baseline, prévision (MAE/RMSE/MAPE/CV(RMSE)), anomalies ; méthode : `docs/ml_methodology.md` | `ml/` | Amal |
-| Interface web | Tableaux de bord, comparaison, prévisions, alertes | `frontend/` | Kholoud |
-| Visualisation | Graphiques Plotly / Power BI | `dashboards/` | Kholoud |
+| Interface web | Tableaux de bord, comparaison, prévisions, alertes | `frontend/` | Amal |
+| Visualisation | Graphiques interactifs Recharts | `frontend/src/components/` | Amal |
 
 ## 3. Choix techniques
 
@@ -71,7 +45,7 @@ flowchart LR
 5. `python -m ml.anomaly_detection` détecte les événements inhabituels et remplit `anomalies`.
 6. L'API FastAPI lit PostgreSQL et expose du JSON ; le frontend ne lit **jamais** la base directement.
 
-## 5. Contrat d'interface API (Amal → Kholoud)
+## 5. Contrat d'interface API
 
 Préfixe : `/api/v1`. Documentation interactive : `http://127.0.0.1:8000/docs`.
 Les dates sont des timestamps locaux sans fuseau (ex. `2016-03-01T00:00:00`).
@@ -89,13 +63,13 @@ Les dates sont des timestamps locaux sans fuseau (ex. `2016-03-01T00:00:00`).
 | GET | `/kpi` | `building_id` (répétable), `site_id`, `primary_use`, `start`, `end`, `tariff_per_kwh` | disponible |
 | GET | `/kpi/{building_id}` | `start`, `end`, `tariff_per_kwh` | disponible |
 | GET | `/forecast/{building_id}` | `start`, `end`, `resolution`, `limit` | disponible |
+| GET | `/forecast/{building_id}/next-24h` | Dernier relevé mesuré, météo de la veille et modèle enregistré | disponible |
 | GET | `/forecast/metrics` | `split`, `building_id`, `selected_only` | disponible |
 | GET | `/anomalies` | `building_id`, `site_id`, `severity`, `direction`, `start`, `end`, `include_echoes`, `limit`, `offset` | disponible |
 | GET | `/anomalies/summary` | `building_id`, `site_id`, `start`, `end`, `include_echoes` | disponible |
 | GET | `/recommendations/{building_id}` | `start`, `end`, `tariff_per_kwh` | disponible |
 
-Les prévisions sont des **rétro-prévisions** (le jeu de données s'arrête fin 2016) : elles existent à partir du
-4e mois. Les définitions des KPI et des règles de recommandation sont dans [`kpi_dictionary.md`](kpi_dictionary.md).
+La route historique compare les observations et les prévisions hors échantillon à partir du quatrième mois. La route `next-24h` calcule 24 nouvelles estimations après la dernière mesure du bâtiment. Elle ne les insère pas dans la table historique. Les définitions des KPI et des règles de recommandation sont dans [`kpi_dictionary.md`](kpi_dictionary.md).
 
 Le frontend (Next.js sur `localhost:3000`) est autorisé par CORS ; la liste des origines se règle
 dans `.env` (`CORS_ORIGINS`).

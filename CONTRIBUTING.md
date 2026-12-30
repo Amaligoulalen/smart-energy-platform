@@ -5,10 +5,12 @@
 | Dossiers | Responsable |
 |---|---|
 | `backend/`, `pipeline/`, `exploration/`, `ml/`, `sql/`, `docs/`, `tests/` | Amal |
-| `frontend/`, `dashboards/` | Kholoud |
+| `frontend/`, `dashboards/` | Amal |
 
 Fichiers partagés (`README.md`, `requirements.txt`, `.gitignore`, `.env.example`, `docker-compose.yml`) :
 on prévient l'autre avant de les modifier.
+
+Les tests d’intégration, le rapport et la présentation sont des travaux communs à Amal et Kholoud.
 
 ## Cycle de travail
 

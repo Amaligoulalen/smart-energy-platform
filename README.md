@@ -2,7 +2,12 @@
 
 Projet de fin d’année en Génie informatique, filière IA & Data (5e année). La plateforme suit la consommation électrique des bâtiments, génère des prévisions horaires et signale les écarts inhabituels.
 
-**Équipe** · Amal Igoulalen (données, backend et ML) et Kholoud Benomar (visualisation et interface)
+**Équipe** · Amal Igoulalen et Kholoud Benomar
+
+**Responsabilité technique** · Amal Igoulalen (données, backend, apprentissage automatique, interface et visualisations)
+
+**Travaux communs** · Tests d’intégration, rapport et présentation
+
 **Encadrant** · Pr Adil Chergui
 
 ## Périmètre
@@ -20,19 +25,9 @@ Le prototype exploite les relevés horaires de 2016 du jeu de données [ASHRAE G
 | Interface | Next.js, React, TypeScript, Recharts | Tableaux de bord en français et graphiques interactifs |
 | Vérification | pytest, HTTPX, TypeScript | Tests d’ETL, de modèle et d’API, vérification des types de l’interface |
 
-```mermaid
-flowchart LR
-    A["CSV ASHRAE"] --> B["Exploration et ETL Python"]
-    B --> C["Tables Parquet"]
-    B --> D[("PostgreSQL")]
-    C --> E["Variables, entraînement et validation"]
-    E --> F["Modèle Joblib"]
-    E --> G["Backtest, métriques et anomalies"]
-    G --> D
-    D --> H["FastAPI"]
-    F --> H
-    H --> I["Interface Next.js"]
-```
+![Architecture technique de la plateforme](docs/diagrams/04-architecture.svg)
+
+[Cas d’utilisation](docs/diagrams/01-cas-utilisation.svg) · [Séquence de prévision](docs/diagrams/02-sequence.svg) · [Schéma relationnel](docs/diagrams/03-schema.svg)
 
 Le modèle et les mesures récentes sont utilisés par l’API au moment où l’utilisateur demande une nouvelle prévision. Les courbes historiques et les alertes reposent sur les résultats de validation déjà chargés en base.
 
