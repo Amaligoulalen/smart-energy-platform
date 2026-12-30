@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownUp, Gauge, ScanLine, Zap } from "lucide-react";
+import { QuarterShare } from "@/components/QuarterShare";
+import { RotateCcw, ArrowDownUp, Gauge, ScanLine, Zap } from "lucide-react";
 import { useState } from "react";
 import { BuildingSelector, DateFilters, Heading, Panel, RequestState, useBuildings } from "@/components/BuildingSelector";
 import { TimeChart } from "@/components/ConsumptionChart";
@@ -36,7 +37,7 @@ export default function Dashboard() {
       <label>Regroupement<select value={resolution} onChange={(e) => setResolution(e.target.value)}>
         <option value="day">Jour</option><option value="week">Semaine</option><option value="month">Mois</option>
       </select></label>
-      <button className="secondary" onClick={() => { setStart(""); setEnd(""); setResolution("week"); }}>Réinitialiser</button>
+      <button className="secondary" onClick={() => { setStart(""); setEnd(""); setResolution("week"); }}><RotateCcw size={15}/> Réinitialiser</button>
     </div>}
     {invalid && <RequestState error="La date de début doit précéder la date de fin." />}
     <RequestState {...kpi} />
@@ -48,12 +49,15 @@ export default function Dashboard() {
         description={`${unit(k.imputed_share * 100, "%", 1)} des relevés ont été imputés`} />
     </div>}
     {id != null && <>
+      <div className="overview">
       <Panel title="Évolution de la consommation" detail={`Bâtiment ${id} · ${useLabel(building!.primary_use)} · Énergie en kWh`}>
         <RequestState {...consumption} empty={consumption.data?.length === 0 ? "Aucun relevé sur cette période." : undefined} />
         {!!consumption.data?.length && <TimeChart label="Évolution de la consommation électrique" suffix="kWh"
           data={consumption.data.map(({ timestamp, total_kwh }) => ({ timestamp, total_kwh }))}
-          series={[{ key: "total_kwh", label: "Consommation", color: "#087e77", area: true }]} monthly={resolution === "month"} />}
+          series={[{ key: "total_kwh", label: "Consommation", color: "#239665", area: true }]} monthly={resolution === "month"} />}
       </Panel>
+      <QuarterShare buildingId={id} start={start} end={end} />
+      </div>
       <div className="split">
         <Panel title="Température extérieure" detail={`Site ${building!.site_id} · Température moyenne en °C`}>
           <RequestState {...weather} empty={weather.data?.length === 0 ? "Aucun relevé météo sur cette période." : undefined} />

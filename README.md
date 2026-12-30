@@ -40,9 +40,13 @@ Le modèle et les mesures récentes sont utilisés par l’API au moment où l�
 
 ### Vue d’ensemble
 
-Les filtres sélectionnent le bâtiment, la période et le regroupement. Les cartes affichent le total électrique, la pointe horaire, l’intensité par m² et la couverture des relevés. La météo et les recommandations aident à interpréter les variations.
+Les filtres sélectionnent le bâtiment, la période et le regroupement. Les cartes affichent le total électrique, la pointe horaire, l’intensité par m² et la couverture des relevés. L’anneau répartit les kWh de la période entre les quatre trimestres. Pour le bâtiment 127, le premier trimestre représente 26,8 % du total annuel. En limitant les dates à janvier–mars, cette part passe à 100 %.
 
 ![Vue d’ensemble, indicateurs et courbe de consommation](docs/screenshots/dashboard.jpg)
+
+Sous la courbe, la température du site aide à situer les variations saisonnières. Le panneau de recommandations signale les épisodes à examiner. Un excédent calculé par rapport au modèle ne constitue pas une économie garantie.
+
+![Température extérieure et actions recommandées](docs/screenshots/weather.jpg)
 
 ### Parc de bâtiments
 
@@ -52,11 +56,11 @@ L’inventaire se filtre par site et usage. Le classement par volume repère les
 
 ### Prévisions
 
-Le bouton **Générer la prévision** calcule 24 valeurs horaires en kWh après le dernier relevé mesuré du bâtiment. L’écran affiche la date du relevé, l’heure de calcul, la courbe, le total et les valeurs horaires. Pour le bâtiment 127, le dernier relevé date du 31 décembre 2016 à 23 h et la prévision calculée pour le 1er janvier 2017 totalise **391,3 kWh**.
+Le bouton **Générer la prévision** calcule 24 valeurs horaires en kWh après le dernier relevé mesuré du bâtiment. L’écran affiche la date du relevé, l’heure de calcul, la courbe, le total et les valeurs horaires. Pour le bâtiment 127, le dernier relevé date du 31 décembre 2016 à 23 h et la prévision calculée pour le 1er janvier 2017 totalise **391,3 kWh**, avec une pointe de **18,3 kWh à 14 h**.
 
 ![Prévision générée à la demande pour le bâtiment 127](docs/screenshots/forecast-24h.jpg)
 
-Le bilan rétrospectif compare les mesures aux prévisions historiques et affiche les erreurs du modèle. La capture suivante illustre ce bilan avant l’ajout du calcul à la demande.
+Le bilan rétrospectif compare les mesures aux prévisions historiques et affiche les erreurs du modèle. Les dates et le regroupement sous **Évaluation historique** modifient la courbe de comparaison. La prévision à la demande reste ancrée au dernier relevé mesuré.
 
 ![Comparaison historique entre consommation observée et prévue](docs/screenshots/forecast.jpg)
 

@@ -39,20 +39,24 @@ export default function ForecastPage() {
     <RequestState {...metrics} />
     {building && <div className="filters">
       <BuildingSelector buildings={buildings} value={building.building_id} onChange={setSelected} />
-      <DateFilters start={start} end={end} setStart={setStart} setEnd={setEnd} />
-      <label>Regroupement<select value={resolution} onChange={(e) => setResolution(e.target.value)}>
-        <option value="day">Jour</option><option value="week">Semaine</option><option value="month">Mois</option>
-      </select></label>
-      <button className="secondary" onClick={() => { setStart(""); setEnd(""); setResolution("week"); }}>Réinitialiser</button>
+      <span className="scope">La prévision utilise les derniers relevés du bâtiment.</span>
     </div>}
     {building && <NextDayForecastPanel key={building.building_id} buildingId={building.building_id} />}
-    {invalid && <RequestState error="La date de début doit précéder la date de fin." />}
+    <h2 className="history">Évaluation historique</h2>
     {(rolling || buildingMetric) && <div className="kpis">
       <KpiCard icon={ChartNoAxesCombined} label="Modèle retenu" value={rolling ? modelLabel(rolling.model_name) : "—"} description="Évaluation glissante du parc" />
       <KpiCard icon={Target} tone="blue" label="WAPE du parc" value={unit(rolling?.wape, "%", 2)} description="Erreur absolue pondérée · validation glissante" />
       <KpiCard icon={Gauge} tone="violet" label="RMSE du bâtiment" value={unit(buildingMetric?.rmse, "kWh", 2)} description="Erreur quadratique horaire · historique évalué" />
       <KpiCard icon={Activity} tone="amber" label="Biais du bâtiment" value={unit(buildingMetric?.nmbe, "%", 2)} description="NMBE horaire · historique évalué" />
     </div>}
+    <div className="filters history-filters">
+      <DateFilters start={start} end={end} setStart={setStart} setEnd={setEnd} />
+      <label>Regroupement<select value={resolution} onChange={(e) => setResolution(e.target.value)}>
+        <option value="day">Jour</option><option value="week">Semaine</option><option value="month">Mois</option>
+      </select></label>
+      <button className="secondary" onClick={() => { setStart(""); setEnd(""); setResolution("week"); }}>Réinitialiser</button>
+    </div>
+    {invalid && <RequestState error="La date de début doit précéder la date de fin." />}
     <Panel title="Consommation observée et prévue" detail={first && last ? `Périodes agrégées du ${date(first)} au ${date(last)} · Énergie en kWh` : "Comparaison sur les heures évaluées."}>
       <RequestState {...forecast} empty={forecast.data?.length === 0 ? "Aucune prévision pour cette période." : undefined} />
       {!!points.length && <ForecastChart points={points} monthly={resolution === "month"} />}
